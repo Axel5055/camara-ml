@@ -112,6 +112,40 @@ class PriceReport extends Component
         });
     }
 
+    /**
+     * Box weights each product has come in: every weight with the days it entered, how many boxes arrived and how
+     * many are still available. Boxes with partial withdrawals stay under their original weight. Weights with stock
+     * come first (the ones with more boxes before), then the past ones from the most recent.
+     *
+     * @param  array<int, int>  $productIds
+     * @return Collection<int|string, list<array{weight: string, first: string, last: string, entered: int, in_stock: int, partial: int}>>
+     */
+    private function weightsOf(array $productIds): Collection
+    {
+        if ($productIds === []) {
+            return collect();
+        }
+
+        $rows = $this->pricedBoxes()
+            ->whereNull('boxes.voided_at')
+            ->whereIn('boxes.product_id', $productIds)
+            ->groupBy('boxes.product_id', 'boxes.initial_weight_kg')
+            ->orderByRaw("sum(case when boxes.status = 'available' then 1 else 0 end) desc")
+            ->orderByRaw('max(boxes.entered_at) desc')
+            ->orderByRaw('max(boxes.id) desc')
+            ->selectRaw("boxes.product_id, boxes.initial_weight_kg as weight, min(date(boxes.entered_at)) as first_day, max(date(boxes.entered_at)) as last_day, count(*) as entered, sum(case when boxes.status = 'available' then 1 else 0 end) as in_stock, sum(case when boxes.status = 'available' and boxes.current_weight_kg < boxes.initial_weight_kg then 1 else 0 end) as partial")
+            ->get();
+
+        return $rows->groupBy('product_id')->map(fn (Collection $weights): array => array_values($weights->map(fn (object $row): array => [
+            'weight' => number_format((float) $row->weight, 3, '.', ''),
+            'first' => (string) $row->first_day,
+            'last' => (string) $row->last_day,
+            'entered' => (int) $row->entered,
+            'in_stock' => (int) $row->in_stock,
+            'partial' => (int) $row->partial,
+        ])->all()));
+    }
+
     public function render(): View
     {
         $products = Product::query()
@@ -122,8 +156,10 @@ class PriceReport extends Component
             ->paginate(self::PER_PAGE, ['id', 'name', 'code', 'category_id', 'is_active']);
 
         $histories = $this->historyOf($products->pluck('id')->all());
-        $products->getCollection()->each(function (Product $product) use ($histories): void {
+        $weights = $this->weightsOf($products->pluck('id')->all());
+        $products->getCollection()->each(function (Product $product) use ($histories, $weights): void {
             $product->setAttribute('price_changes', collect($histories->get($product->id, [])));
+            $product->setAttribute('box_weights', collect($weights->get($product->id, [])));
         });
 
         $history = $this->historyProductId === null ? null : collect($this->historyOf([$this->historyProductId])->get($this->historyProductId, []))->reverse()->values();
@@ -134,6 +170,7 @@ class PriceReport extends Component
             'allProducts' => Product::query()->orderBy('name')->get(['id', 'name', 'code']),
             'historyProduct' => $this->historyProductId === null ? null : Product::query()->with('category:id,name')->find($this->historyProductId),
             'history' => $history,
+            'weightHistory' => $this->historyProductId === null ? collect() : collect($this->weightsOf([$this->historyProductId])->get($this->historyProductId, [])),
             'hasFilters' => $this->productId !== null || $this->categoryId !== null,
         ]);
     }

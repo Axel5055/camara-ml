@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Inventory\RegisterEntry;
 use App\Services\Inventory\ReverseEntry;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 function priceWorld(): array
@@ -99,4 +100,35 @@ it('leaves out the prices of reversed entries and filters by product or category
     expect($component->viewData('products'))->toHaveCount(3);
 
     $component->set('categoryId', Category::factory()->create()->id)->assertSee('Ningún producto coincide con los filtros.');
+});
+
+it('shows the box weights in stock and keeps the past ones, with partial boxes under their original weight', function () {
+    $w = priceWorld();
+    $enter = fn (string $weight, int $boxes, string $date): Entry => app(RegisterEntry::class)->handle($w['superAdmin'], $w['chamber'], [
+        ['product_id' => $w['pollo']->id, 'boxes_count' => $boxes, 'weight_per_box_kg' => $weight, 'price_per_kg_mxn' => '40.00'],
+    ], Carbon::parse($date));
+    $past = $enter('22', 2, '2026-01-05 09:00:00');
+    $enter('18.5', 1, '2026-01-10 09:00:00');
+    $enter('20', 2, '2026-02-10 09:00:00');
+    $enter('20', 1, '2026-02-20 09:00:00');
+    $reversed = $enter('99', 1, '2026-03-01 09:00:00');
+    app(ReverseEntry::class)->handle($w['superAdmin'], $reversed, 'Captura equivocada');
+
+    // The 22 kg lot has left the chamber and one 20 kg box had a partial withdrawal.
+    DB::table('boxes')->whereIn('entry_item_id', $past->items()->pluck('id'))->update(['status' => 'dispatched', 'current_chamber_id' => null]);
+    DB::table('boxes')->where('product_id', $w['pollo']->id)->where('initial_weight_kg', 20)->limit(1)->update(['current_weight_kg' => 15]);
+
+    $component = Livewire::actingAs($w['warehouse'])->test(PriceReport::class)->assertSee('2 pesos en stock');
+    $rows = $component->viewData('products')->keyBy('id');
+
+    expect($rows[$w['pollo']->id]->box_weights->map(fn (array $row): array => [$row['weight'], $row['entered'], $row['in_stock'], $row['partial']])->all())
+        ->toBe([['20.000', 3, 3, 1], ['18.500', 1, 1, 0], ['22.000', 2, 0, 0]])
+        ->and($rows[$w['sinPrecio']->id]->box_weights)->toBeEmpty();
+
+    $component->call('showHistory', $w['pollo']->id)
+        ->assertSeeHtml('data-test="weight-history-table"')->assertSee('Vigente')->assertSee('Anterior')->assertDontSee('99.000 kg');
+    expect($component->viewData('weightHistory')->first())->toMatchArray(['first' => '2026-02-10', 'last' => '2026-02-20']);
+
+    DB::table('boxes')->where('product_id', $w['pollo']->id)->update(['status' => 'dispatched', 'current_chamber_id' => null]);
+    Livewire::actingAs($w['warehouse'])->test(PriceReport::class)->assertSee('Sin stock · el último fue de');
 });
