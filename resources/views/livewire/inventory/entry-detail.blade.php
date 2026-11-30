@@ -7,7 +7,7 @@
             @if ($canReverse)
                 <flux:button variant="danger" icon="x-circle" wire:click="openReverse" data-test="entry-reverse">Cancelar entrada</flux:button>
             @endif
-            <flux:button icon="printer" x-on:click="$dispatch('print-ticket', { url: @js(route('entries.ticket', [$entry, 'auto' => 1])) })" data-test="entry-print">Ticket</flux:button>
+            <x-ticket-button :url="route('entries.ticket', [$entry, 'auto' => 1])" data-test="entry-print" />
             <flux:button :href="route('entries.export', [$entry, 'pdf'])" icon="document-arrow-down">PDF</flux:button>
             <flux:button :href="route('entries.export', [$entry, 'xlsx'])" icon="table-cells">Excel</flux:button>
             <flux:button :href="route('entries.index')" wire:navigate icon="arrow-left">Entradas</flux:button>

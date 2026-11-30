@@ -468,6 +468,7 @@ it('shows the transfer detail page with its boxes, the price per box and the pri
 
     Livewire::actingAs($w['centroUser'])->test(TransferDetail::class, ['transfer' => $transfer])
         ->assertSeeHtml('data-test="transfer-print"')
+        ->assertSeeHtml('data-test="ticket-copies-modal"')
         ->assertSeeHtml('data-test="transfer-boxes-table"')
         ->assertSee($w['boxes'][0]->barcode)
         ->assertSee('Costo por kg')
@@ -502,8 +503,11 @@ it('shows the print button on the detail of an entry and of an exit', function (
     $w = detailsWorld();
     $exit = app(RegisterExit::class)->handle($w['centroUser'], $w['c1'], $w['sur'], null, 'Ana', [$w['boxes'][0]->id]);
 
-    Livewire::actingAs($w['centroUser'])->test(EntryDetail::class, ['entry' => $w['entry']])->assertSeeHtml('data-test="entry-print"');
-    Livewire::actingAs($w['centroUser'])->test(ExitDetail::class, ['exit' => $exit])->assertSeeHtml('data-test="exit-print"');
+    // With a printer saved in the browser the button asks for the number of copies before printing.
+    Livewire::actingAs($w['centroUser'])->test(EntryDetail::class, ['entry' => $w['entry']])
+        ->assertSeeHtml('data-test="entry-print"')->assertSeeHtml('data-test="ticket-copies-modal"');
+    Livewire::actingAs($w['centroUser'])->test(ExitDetail::class, ['exit' => $exit])
+        ->assertSeeHtml('data-test="exit-print"')->assertSeeHtml('data-test="ticket-copies-modal"');
 });
 
 it('shows the stock grouped by chamber and product, with the costs only for those who may see them', function () {

@@ -10,7 +10,7 @@
             @if ($canCancel)
                 <flux:button variant="danger" icon="x-circle" wire:click="askCancel({{ $transfer->id }})" data-test="transfer-cancel">Cancelar</flux:button>
             @endif
-            <flux:button icon="printer" x-on:click="$dispatch('print-ticket', { url: @js(route('transfers.ticket', [$transfer, 'auto' => 1])) })" data-test="transfer-print">Ticket</flux:button>
+            <x-ticket-button :url="route('transfers.ticket', [$transfer, 'auto' => 1])" data-test="transfer-print" />
             <flux:button :href="route('transfers.export', [$transfer, 'pdf'])" icon="document-arrow-down">PDF</flux:button>
             <flux:button :href="route('transfers.export', [$transfer, 'xlsx'])" icon="table-cells">Excel</flux:button>
             <flux:button :href="route('transfers.index')" wire:navigate icon="arrow-left">Transferencias</flux:button>
