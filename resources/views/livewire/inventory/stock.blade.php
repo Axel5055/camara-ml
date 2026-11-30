@@ -151,6 +151,7 @@
                 <flux:table.column>Producto</flux:table.column>
                 <flux:table.column>Cámara</flux:table.column>
                 <flux:table.column align="end">Peso (kg)</flux:table.column>
+                <flux:table.column align="end">Precio por kg</flux:table.column>
                 <flux:table.column align="end">Precio (MXN)</flux:table.column>
                 <flux:table.column>Entrada</flux:table.column>
                 <flux:table.column>Estado</flux:table.column>
@@ -180,6 +181,7 @@
                                 <flux:badge size="sm" color="amber" class="mt-1">parcial · de {{ $box->initial_weight_kg }}</flux:badge>
                             @endif
                         </flux:table.cell>
+                        <flux:table.cell align="end" class="tabular-nums" data-test="stock-price-per-kg">${{ number_format((float) $box->price_per_kg_mxn, 2) }}</flux:table.cell>
                         <flux:table.cell align="end" class="tabular-nums font-medium text-zinc-900 dark:text-white">${{ number_format((float) $box->unit_cost_mxn, 2) }}</flux:table.cell>
                         <flux:table.cell class="whitespace-nowrap text-zinc-500">{{ $box->entered_at->format('d/m/Y') }}</flux:table.cell>
                         <flux:table.cell><flux:badge size="sm" inset="top bottom" :color="$box->status->color()">{{ $box->status->label() }}</flux:badge></flux:table.cell>
@@ -192,7 +194,7 @@
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="8" class="py-10 text-center text-zinc-500">No hay cajas que coincidan con los filtros.</flux:table.cell>
+                        <flux:table.cell colspan="9" class="py-10 text-center text-zinc-500">No hay cajas que coincidan con los filtros.</flux:table.cell>
                     </flux:table.row>
                 @endforelse
             </flux:table.rows>

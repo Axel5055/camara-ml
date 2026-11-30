@@ -169,8 +169,13 @@ it('does not let administrators demote or deactivate themselves', function () {
 it('shows the price of each box in the stock table to administrators and warehouse users', function () {
     $w = screensWorld();
 
-    Livewire::actingAs($w['admin'])->test(Stock::class)->assertSee('Precio (MXN)')->assertSee('120.00');
-    Livewire::actingAs($w['centroUser'])->test(Stock::class)->assertSee('Precio (MXN)')->assertSee('120.00');
+    foreach ([$w['admin'], $w['centroUser']] as $user) {
+        Livewire::actingAs($user)->test(Stock::class)
+            ->assertSeeInOrder(['Peso (kg)', 'Precio por kg', 'Precio (MXN)'])
+            ->assertSeeHtml('data-test="stock-price-per-kg"')
+            ->assertSee('$'.number_format((float) $w['boxes'][0]->price_per_kg_mxn, 2))
+            ->assertSee('120.00');
+    }
 });
 
 it('limits the stock list of a warehouse user to the boxes in their assigned chambers', function () {

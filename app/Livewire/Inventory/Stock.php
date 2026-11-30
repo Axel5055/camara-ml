@@ -355,7 +355,7 @@ class Stock extends Component
 
     public function render(): View
     {
-        $columns = ['id', 'barcode', 'product_id', 'category_id', 'initial_weight_kg', 'current_weight_kg', 'unit_cost_mxn', 'entered_at', 'status', 'current_chamber_id'];
+        $columns = ['id', 'barcode', 'product_id', 'category_id', 'initial_weight_kg', 'current_weight_kg', 'price_per_kg_mxn', 'unit_cost_mxn', 'entered_at', 'status', 'current_chamber_id'];
         $isSummary = $this->view === 'summary';
 
         $summary = ($isSummary ? $this->visibleBoxes()->where('status', BoxStatus::Available->value) : $this->filteredBoxes())->toBase()
