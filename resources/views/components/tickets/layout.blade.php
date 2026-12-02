@@ -13,7 +13,7 @@
         .center { text-align: center; }
         .title { font-size: 13px; font-weight: bold; }
         .logo { display: block; width: 20mm; height: auto; margin: 0 auto 1mm; }
-        .rule { border: 0; border-top: 2px dashed #000; margin: 1.5mm 0; }
+        .rule { border: 0; height: 0.375mm; margin: 1.5mm 0; background: repeating-linear-gradient(90deg, #000 0, #000 1.25mm, transparent 1.25mm, transparent 2.5mm); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .row { display: flex; justify-content: space-between; gap: 2mm; }
         .row span:last-child { text-align: right; }
         .group { margin-bottom: 1mm; }
