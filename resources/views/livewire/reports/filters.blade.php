@@ -1,5 +1,5 @@
 {{-- Shared filter bar. $show lists the filters to render. --}}
-<div class="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
+<div class="grid gap-3 {{ $gridClass ?? 'md:grid-cols-3 lg:grid-cols-6' }}">
     @if (in_array('dates', $show))
         <flux:input wire:model.live="dateFrom" type="date" label="Desde" />
         <flux:input wire:model.live="dateTo" type="date" label="Hasta" />

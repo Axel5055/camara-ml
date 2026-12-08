@@ -124,6 +124,7 @@
                         <flux:sidebar.item icon="arrow-down-tray" :href="route('reports.entries')" :current="request()->routeIs('reports.entries')" wire:navigate>Entradas</flux:sidebar.item>
                         <flux:sidebar.item icon="arrow-up-tray" :href="route('reports.exits')" :current="request()->routeIs('reports.exits')" wire:navigate>Salidas</flux:sidebar.item>
                         <flux:sidebar.item icon="queue-list" :href="route('reports.movements')" :current="request()->routeIs('reports.movements')" wire:navigate>Movimientos</flux:sidebar.item>
+                        <flux:sidebar.item icon="chart-pie" :href="route('reports.abc')" :current="request()->routeIs('reports.abc')" wire:navigate data-test="nav-abc-report">Curva ABC</flux:sidebar.item>
                         <flux:sidebar.item icon="bell-alert" :href="route('reports.low-stock')" :current="request()->routeIs('reports.low-stock')" wire:navigate>Existencias bajas</flux:sidebar.item>
                         @endcan
                         @can('view-price-report')

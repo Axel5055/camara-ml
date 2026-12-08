@@ -29,6 +29,7 @@ use App\Livewire\Inventory\Stock;
 use App\Livewire\Inventory\TransferDetail;
 use App\Livewire\Inventory\Transfers;
 use App\Livewire\Printers;
+use App\Livewire\Reports\AbcReport;
 use App\Livewire\Reports\EntriesReport;
 use App\Livewire\Reports\ExitsReport;
 use App\Livewire\Reports\InventoryReport;
@@ -133,6 +134,7 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
             Route::livewire('entradas', EntriesReport::class)->name('reports.entries');
             Route::livewire('salidas', ExitsReport::class)->name('reports.exits');
             Route::livewire('movimientos', MovementsReport::class)->name('reports.movements');
+            Route::livewire('curva-abc', AbcReport::class)->name('reports.abc');
             Route::livewire('existencias-bajas', LowStock::class)->name('reports.low-stock');
         });
     });

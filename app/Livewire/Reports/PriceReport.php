@@ -146,6 +146,33 @@ class PriceReport extends Component
         ])->all()));
     }
 
+    /**
+     * Weighted average price per kilo of what is in stock now: every available box counts for its current weight,
+     * so a lot with more kilos pulls the average more than a small one. Products without stock have no entry.
+     *
+     * @param  array<int, int>  $productIds
+     * @return Collection<int, array{average: string, kg: string}>
+     */
+    private function weightedAveragesOf(array $productIds): Collection
+    {
+        if ($productIds === []) {
+            return collect();
+        }
+
+        return $this->pricedBoxes()
+            ->where('boxes.status', 'available')
+            ->whereNull('boxes.voided_at')
+            ->whereIn('boxes.product_id', $productIds)
+            ->groupBy('boxes.product_id')
+            ->havingRaw('sum(boxes.current_weight_kg) > 0')
+            ->selectRaw('boxes.product_id, sum(boxes.current_weight_kg * boxes.price_per_kg_mxn) as total_value, sum(boxes.current_weight_kg) as total_kg')
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [(int) $row->product_id => [
+                'average' => number_format((float) bcdiv((string) $row->total_value, (string) $row->total_kg, 6), 2, '.', ''),
+                'kg' => number_format((float) $row->total_kg, 3, '.', ''),
+            ]]);
+    }
+
     public function render(): View
     {
         $products = Product::query()
@@ -157,7 +184,9 @@ class PriceReport extends Component
 
         $histories = $this->historyOf($products->pluck('id')->all());
         $weights = $this->weightsOf($products->pluck('id')->all());
-        $products->getCollection()->each(function (Product $product) use ($histories, $weights): void {
+        $averages = $this->weightedAveragesOf($products->pluck('id')->all());
+        $products->getCollection()->each(function (Product $product) use ($histories, $weights, $averages): void {
+            $product->setAttribute('weighted_average', $averages->get($product->id));
             $product->setAttribute('price_changes', collect($histories->get($product->id, [])));
             $product->setAttribute('box_weights', collect($weights->get($product->id, [])));
         });

@@ -132,3 +132,18 @@ it('shows the box weights in stock and keeps the past ones, with partial boxes u
     DB::table('boxes')->where('product_id', $w['pollo']->id)->update(['status' => 'dispatched', 'current_chamber_id' => null]);
     Livewire::actingAs($w['warehouse'])->test(PriceReport::class)->assertSee('Sin stock · el último fue de');
 });
+
+it('shows the weighted average price per kilo of what is in stock, counting each box by its weight', function () {
+    $w = priceWorld();
+    priceEntry($w, $w['pollo'], '40.00', '2026-01-10 09:00:00');
+    app(RegisterEntry::class)->handle($w['superAdmin'], $w['chamber'], [
+        ['product_id' => $w['pollo']->id, 'boxes_count' => 1, 'weight_per_box_kg' => '30', 'price_per_kg_mxn' => '60.00'],
+    ], Carbon::parse('2026-02-10 09:00:00'));
+    priceEntry($w, $w['alas'], '60.00', '2026-01-15 09:00:00');
+
+    Livewire::actingAs($w['warehouse'])->test(PriceReport::class)
+        ->assertSeeHtml('data-test="price-weighted"')
+        ->assertSee('$55.00')
+        ->assertSee('40.000 kg en stock')
+        ->assertSee('$60.00');
+});
