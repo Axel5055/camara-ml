@@ -3,6 +3,31 @@
 use App\Models\User;
 use App\Services\QzSigner;
 
+/**
+ * Creates a signing certificate if this machine has none. Returns true when the test has to delete it afterwards.
+ */
+function temporaryQzCertificate(): bool
+{
+    if (app(QzSigner::class)->isConfigured()) {
+        return false;
+    }
+
+    $files = app(QzSigner::class)->generate('Pruebas');
+    @mkdir(QzSigner::directory(), 0700, true);
+    file_put_contents(QzSigner::certificatePath(), $files['certificate']);
+    file_put_contents(QzSigner::privateKeyPath(), $files['private_key']);
+
+    return true;
+}
+
+function removeQzCertificate(bool $created): void
+{
+    if ($created) {
+        @unlink(QzSigner::certificatePath());
+        @unlink(QzSigner::privateKeyPath());
+    }
+}
+
 it('shows the printers page to every signed-in role', function (string $state) {
     $this->actingAs(User::factory()->{$state}()->create())
         ->get(route('printers'))
@@ -24,14 +49,7 @@ it('falls back to the browser dialog while no printer is saved', function () {
 });
 
 it('signs QZ Tray requests with a key that matches the published certificate', function () {
-    $created = ! app(QzSigner::class)->isConfigured();
-
-    if ($created) {
-        $files = app(QzSigner::class)->generate('Pruebas');
-        @mkdir(QzSigner::directory(), 0700, true);
-        file_put_contents(QzSigner::certificatePath(), $files['certificate']);
-        file_put_contents(QzSigner::privateKeyPath(), $files['private_key']);
-    }
+    $created = temporaryQzCertificate();
 
     try {
         $user = User::factory()->warehouse()->create();
@@ -41,10 +59,7 @@ it('signs QZ Tray requests with a key that matches the published certificate', f
 
         expect(openssl_verify('texto-a-firmar', base64_decode($signature), $certificate, OPENSSL_ALGO_SHA512))->toBe(1);
     } finally {
-        if ($created) {
-            @unlink(QzSigner::certificatePath());
-            @unlink(QzSigner::privateKeyPath());
-        }
+        removeQzCertificate($created);
     }
 });
 
@@ -52,9 +67,16 @@ it('does not sign for guests or invalid requests', function () {
     $this->post(route('qz.sign'), ['request' => 'x'])->assertRedirect(route('login'));
     $this->get(route('qz.certificate'))->assertRedirect(route('login'));
 
-    $this->actingAs(User::factory()->warehouse()->create())
-        ->post(route('qz.sign'), [])
-        ->assertSessionHasErrors('request');
+    // Without a certificate the route answers 404 before validating anything.
+    $created = temporaryQzCertificate();
+
+    try {
+        $this->actingAs(User::factory()->warehouse()->create())
+            ->post(route('qz.sign'), [])
+            ->assertSessionHasErrors('request');
+    } finally {
+        removeQzCertificate($created);
+    }
 });
 
 it('includes the print status dialog with the success and troubleshooting messages', function () {
