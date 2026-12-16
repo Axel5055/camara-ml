@@ -68,7 +68,7 @@ class BoxHistory extends Component
 
     public function render(): View
     {
-        $movementsQuery = $this->box->movements()->with('user:id,name');
+        $movementsQuery = $this->box->movements()->getQuery()->with('user:id,name');
         BoxMovement::hideRestricted($movementsQuery, Auth::user());
         $movements = $movementsQuery->get();
         $chamberIds = $movements->pluck('from_chamber_id')->merge($movements->pluck('to_chamber_id'))->filter()->unique();

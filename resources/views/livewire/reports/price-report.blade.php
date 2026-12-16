@@ -23,6 +23,7 @@
             <flux:table.columns>
                 <flux:table.column>Producto</flux:table.column>
                 <flux:table.column align="end">Precio<span class="max-sm:hidden">&nbsp;por kg actual</span></flux:table.column>
+                <flux:table.column align="end" class="max-md:hidden">Promedio ponderado</flux:table.column>
                 <flux:table.column class="max-lg:hidden">Peso por caja actual</flux:table.column>
                 <flux:table.column class="max-xl:hidden">Desde</flux:table.column>
                 <flux:table.column class="max-xl:hidden">Cambio</flux:table.column>
@@ -38,6 +39,12 @@
                         <flux:table.cell class="whitespace-normal!">
                             <div class="font-medium text-zinc-900 dark:text-white">{{ $product->name }}@unless ($product->is_active) <flux:badge size="sm" color="zinc" class="ms-1">Inactivo</flux:badge>@endunless</div>
                             <div class="text-xs text-zinc-500"><span class="font-mono">{{ $product->code }}</span> · {{ $product->category->name }}</div>
+                            @if ($product->weighted_average)
+                                <div class="mt-2 md:hidden" data-test="price-weighted-mobile">
+                                    <span class="text-[11px] uppercase tracking-wide text-zinc-500">Promedio ponderado</span>
+                                    <span class="ms-1 font-medium tabular-nums">${{ number_format((float) $product->weighted_average['average'], 2) }}</span>
+                                </div>
+                            @endif
                             @if ($latest)
                                 <div class="mt-2 lg:hidden">
                                     <div class="text-[11px] uppercase tracking-wide text-zinc-500">Peso por caja actual</div>
@@ -47,6 +54,14 @@
                         </flux:table.cell>
                         @if ($latest)
                             <flux:table.cell align="end" data-test="price-current"><flux:badge size="sm" color="emerald" class="tabular-nums">${{ number_format((float) $latest['price'], 2) }}</flux:badge></flux:table.cell>
+                            <flux:table.cell align="end" class="max-md:hidden" data-test="price-weighted">
+                                @if ($product->weighted_average)
+                                    <flux:badge size="sm" color="sky" class="tabular-nums">${{ number_format((float) $product->weighted_average['average'], 2) }}</flux:badge>
+                                    <div class="mt-0.5 text-xs text-zinc-500 tabular-nums">{{ number_format((float) $product->weighted_average['kg'], 3) }} kg en stock</div>
+                                @else
+                                    <span class="text-xs text-zinc-400">Sin existencias</span>
+                                @endif
+                            </flux:table.cell>
                             <flux:table.cell class="max-lg:hidden" data-test="price-weights">@include('livewire.reports.partials.box-weights', ['weights' => $product->box_weights])</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap text-zinc-500 max-xl:hidden">{{ \Illuminate\Support\Carbon::parse($latest['since'])->format('d/m/Y') }}</flux:table.cell>
                             <flux:table.cell class="whitespace-nowrap max-xl:hidden">
@@ -64,6 +79,7 @@
                             </flux:table.cell>
                         @else
                             <flux:table.cell class="whitespace-normal! text-end text-zinc-400">Sin precio registrado todavía.</flux:table.cell>
+                            <flux:table.cell class="max-md:hidden"></flux:table.cell>
                             <flux:table.cell class="max-lg:hidden"></flux:table.cell>
                             <flux:table.cell class="max-xl:hidden"></flux:table.cell>
                             <flux:table.cell class="max-xl:hidden"></flux:table.cell>
@@ -73,7 +89,7 @@
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="7" class="py-10 text-center text-zinc-500">Ningún producto coincide con los filtros.</flux:table.cell>
+                        <flux:table.cell colspan="8" class="py-10 text-center text-zinc-500">Ningún producto coincide con los filtros.</flux:table.cell>
                     </flux:table.row>
                 @endforelse
             </flux:table.rows>
