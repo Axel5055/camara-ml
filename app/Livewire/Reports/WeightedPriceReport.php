@@ -3,6 +3,7 @@
 namespace App\Livewire\Reports;
 
 use App\Livewire\Concerns\HasReportFilters;
+use App\Livewire\Concerns\PaginatesRows;
 use App\Support\CsvExport;
 use App\Support\Decimal;
 use App\Support\WeightedPrice;
@@ -10,7 +11,6 @@ use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -19,13 +19,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Title('Precio promedio ponderado')]
 class WeightedPriceReport extends Component
 {
-    use HasReportFilters;
+    use HasReportFilters, PaginatesRows;
 
     private const SORTABLE = ['name', 'kg', 'value', 'average', 'difference'];
-
-    private const PER_PAGE_OPTIONS = [10, 25, 50];
-
-    public int $perPage = 10;
 
     /** stock | exits */
     public string $source = 'stock';
@@ -202,24 +198,6 @@ class WeightedPriceReport extends Component
         return ['average' => $average, 'change' => Decimal::sub($average, $product['average'], Decimal::MONEY_SCALE)];
     }
 
-    /**
-     * The current page of the table. A page past the end (after filtering) falls back to the last one.
-     *
-     * @param  list<array<string, mixed>>  $rows
-     * @return LengthAwarePaginator<int, array<string, mixed>>
-     */
-    private function paginated(array $rows): LengthAwarePaginator
-    {
-        $perPage = in_array($this->perPage, self::PER_PAGE_OPTIONS, true) ? $this->perPage : self::PER_PAGE_OPTIONS[0];
-        $page = max(1, min((int) $this->getPage(), (int) ceil(count($rows) / $perPage)));
-
-        if ($page !== (int) $this->getPage()) {
-            $this->setPage($page);
-        }
-
-        return new LengthAwarePaginator(array_slice($rows, ($page - 1) * $perPage, $perPage), count($rows), $perPage, $page);
-    }
-
     public function export(): StreamedResponse
     {
         $lines = [];
@@ -251,7 +229,7 @@ class WeightedPriceReport extends Component
 
         return view('livewire.reports.weighted-price-report', [
             'rows' => $rows,
-            'pageRows' => $this->paginated($rows),
+            'pageRows' => $this->paginateRows($rows),
             'perPageOptions' => self::PER_PAGE_OPTIONS,
             'selected' => $selected,
             'simulation' => $this->simulation($selected),
