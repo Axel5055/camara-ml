@@ -114,3 +114,28 @@ it('is closed to administrators and warehouse users', function () {
     $this->actingAs($w['warehouse'])->get(route('reports.abc'))->assertForbidden();
     $this->actingAs(User::factory()->admin()->create())->get(route('reports.abc'))->assertForbidden();
 });
+
+it('paginates the table and filters it by class without changing the totals', function () {
+    $w = abcWorld();
+
+    app(RegisterEntry::class)->handle($w['super'], $w['chamber'], Product::factory()->count(12)->create()->map(fn (Product $product): array => [
+        'product_id' => $product->id, 'boxes_count' => 1, 'weight_per_box_kg' => '10', 'price_per_kg_mxn' => '50.00',
+    ])->all());
+
+    $component = Livewire::actingAs($w['super'])->test(AbcReport::class);
+    expect($component->viewData('pageRows')->count())->toBe(10);
+
+    $component->call('gotoPage', 2);
+    expect($component->viewData('pageRows')->count())->toBe(2);
+
+    $component->call('filterClass', 'A');
+    expect($component->viewData('pageRows')->total())->toBe(0)
+        ->and($component->viewData('pageRows')->currentPage())->toBe(1)
+        ->and($component->viewData('classes')['D']['products'])->toBe(12);
+
+    $component->call('filterClass', 'D');
+    expect($component->viewData('pageRows')->total())->toBe(12);
+
+    $component->call('filterClass', 'D');
+    expect($component->get('classFilter'))->toBe('');
+});

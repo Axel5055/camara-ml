@@ -3,6 +3,7 @@
 namespace App\Livewire\Reports;
 
 use App\Livewire\Concerns\HasReportFilters;
+use App\Livewire\Concerns\PaginatesRows;
 use App\Support\AbcClassification;
 use App\Support\CsvExport;
 use Carbon\CarbonImmutable;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Title('Curva ABC')]
 class AbcReport extends Component
 {
-    use HasReportFilters;
+    use HasReportFilters, PaginatesRows;
 
     private const MAX_DAYS = 366;
 
@@ -24,6 +25,9 @@ class AbcReport extends Component
     public string $metric = 'amount';
 
     public ?int $destBranchId = null;
+
+    /** Class shown in the table; empty shows all of them. */
+    public string $classFilter = '';
 
     /** The window starts on the last 90 days instead of the current month. */
     protected function defaultsToCurrentMonth(): bool
@@ -44,8 +48,15 @@ class AbcReport extends Component
 
     public function clearFilters(): void
     {
-        $this->reset('metric', 'chamberId', 'categoryId', 'productId', 'destBranchId');
+        $this->reset('metric', 'chamberId', 'categoryId', 'productId', 'destBranchId', 'classFilter');
         $this->resetPeriod();
+        $this->resetPage();
+    }
+
+    /** Choosing the class already shown goes back to all of them. */
+    public function filterClass(string $class): void
+    {
+        $this->classFilter = $class !== $this->classFilter && in_array($class, ['A', 'B', 'C', 'D'], true) ? $class : '';
         $this->resetPage();
     }
 
@@ -179,6 +190,7 @@ class AbcReport extends Component
 
         return view('livewire.reports.abc-report', [
             'rows' => $rows,
+            'pageRows' => $this->paginateRows(array_values(array_filter($rows, fn (array $row): bool => in_array($this->classFilter, ['', $row['class']], true)))),
             'classes' => $classes,
             'days' => $days,
             'isAmount' => $key === 'out_amount',

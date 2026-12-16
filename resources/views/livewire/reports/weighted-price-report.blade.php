@@ -51,10 +51,10 @@
     <div class="rounded-2xl border border-zinc-200 bg-white shadow-xs dark:border-zinc-700 dark:bg-zinc-800">
         <div class="space-y-4 border-b border-zinc-200 p-4 dark:border-zinc-700">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <flux:radio.group wire:model.live="source" variant="segmented" class="w-full sm:w-auto" data-test="weighted-source">
-                    <flux:radio value="stock" label="Existencia actual" />
-                    <flux:radio value="exits" label="Salidas del periodo" />
-                </flux:radio.group>
+                <div class="inline-flex flex-wrap rounded-lg border border-zinc-200 bg-white p-1 shadow-xs dark:border-zinc-700 dark:bg-zinc-800" data-test="weighted-source">
+                    <flux:button size="sm" :variant="$source === 'stock' ? 'primary' : 'ghost'" icon="archive-box" wire:click="$set('source', 'stock')" data-test="weighted-source-stock">Existencia actual</flux:button>
+                    <flux:button size="sm" :variant="$source === 'exits' ? 'primary' : 'ghost'" icon="arrow-up-tray" wire:click="$set('source', 'exits')" data-test="weighted-source-exits">Salidas del periodo</flux:button>
+                </div>
 
                 @if ($hasFilters)
                     <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="clearFilters">Limpiar filtros</flux:button>
