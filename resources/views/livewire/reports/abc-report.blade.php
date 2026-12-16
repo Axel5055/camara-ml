@@ -76,7 +76,6 @@
                 <flux:table.column align="end">Cajas salidas</flux:table.column>
                 <flux:table.column align="end">Kg salidos</flux:table.column>
                 <flux:table.column align="end">Importe</flux:table.column>
-                <flux:table.column align="end">Precio prom. ponderado</flux:table.column>
                 <flux:table.column align="end">% del total</flux:table.column>
                 <flux:table.column align="end">% acumulado</flux:table.column>
                 <flux:table.column align="end">Existencia</flux:table.column>
@@ -93,12 +92,6 @@
                         <flux:table.cell align="end" class="tabular-nums">{{ number_format($row['out_boxes']) }}</flux:table.cell>
                         <flux:table.cell align="end" class="tabular-nums">{{ number_format((float) $row['out_kg'], 3) }}</flux:table.cell>
                         <flux:table.cell align="end" class="tabular-nums font-medium">${{ number_format((float) $row['out_amount'], 2) }}</flux:table.cell>
-                        <flux:table.cell align="end" class="tabular-nums" data-test="abc-avg-price">
-                            <div>{{ $row['out_avg_price'] !== null ? '$'.number_format((float) $row['out_avg_price'], 2).' /kg' : '—' }}</div>
-                            @if ($row['stock_avg_price'] !== null)
-                                <div class="text-xs text-zinc-500">${{ number_format((float) $row['stock_avg_price'], 2) }} /kg en stock</div>
-                            @endif
-                        </flux:table.cell>
                         <flux:table.cell align="end" class="tabular-nums">{{ $row['class'] === 'D' ? '—' : $row['share'].' %' }}</flux:table.cell>
                         <flux:table.cell align="end" class="tabular-nums">{{ $row['class'] === 'D' ? '—' : $row['cumulative'].' %' }}</flux:table.cell>
                         <flux:table.cell align="end" class="tabular-nums">
@@ -109,7 +102,7 @@
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="10" class="py-10 text-center text-zinc-500">No hay salidas ni existencias que coincidan con los filtros.</flux:table.cell>
+                        <flux:table.cell colspan="9" class="py-10 text-center text-zinc-500">No hay salidas ni existencias que coincidan con los filtros.</flux:table.cell>
                     </flux:table.row>
                 @endforelse
             </flux:table.rows>

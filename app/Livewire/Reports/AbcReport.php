@@ -5,7 +5,6 @@ namespace App\Livewire\Reports;
 use App\Livewire\Concerns\HasReportFilters;
 use App\Support\AbcClassification;
 use App\Support\CsvExport;
-use App\Support\Decimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Query\Builder;
@@ -112,19 +111,6 @@ class AbcReport extends Component
     }
 
     /**
-     * Weighted average price per kilo: the total value over the total kilos, so heavier lots weigh more. Null when
-     * there are no kilos.
-     */
-    private function weightedAverage(string $value, string $kg): ?string
-    {
-        if (Decimal::cmp($kg, '0', Decimal::WEIGHT_SCALE) <= 0) {
-            return null;
-        }
-
-        return number_format((float) bcdiv($value, $kg, 6), 2, '.', '');
-    }
-
-    /**
      * @return array{rows: list<array<string, mixed>>, days: int}
      */
     private function classified(): array
@@ -138,7 +124,7 @@ class AbcReport extends Component
             ->get()->keyBy('product_id');
 
         $stock = $this->stockQuery()
-            ->selectRaw('products.id as product_id, products.name, categories.name as category, count(*) as boxes, sum(boxes.current_weight_kg) as kg, sum(boxes.current_weight_kg * boxes.price_per_kg_mxn) as stock_value')
+            ->selectRaw('products.id as product_id, products.name, categories.name as category, count(*) as boxes, sum(boxes.current_weight_kg) as kg')
             ->groupBy('products.id', 'products.name', 'categories.name')
             ->get()->keyBy('product_id');
 
@@ -161,12 +147,7 @@ class AbcReport extends Component
             ];
         }
 
-        $rows = array_map(fn (array $row): array => $row + [
-            'out_avg_price' => $this->weightedAverage($row['out_amount'], $row['out_kg']),
-            'stock_avg_price' => $this->weightedAverage((string) ($stock->get($row['product_id'])->stock_value ?? '0'), $row['stock_kg']),
-        ], AbcClassification::classify($products, $this->metric === 'kg' ? 'kg' : 'amount', $days));
-
-        return ['rows' => $rows, 'days' => $days];
+        return ['rows' => AbcClassification::classify($products, $this->metric === 'kg' ? 'kg' : 'amount', $days), 'days' => $days];
     }
 
     public function export(): StreamedResponse
@@ -175,9 +156,9 @@ class AbcReport extends Component
 
         return CsvExport::download(
             'curva-abc-'.now()->format('Ymd-His').'.csv',
-            ['Clase', 'Producto', 'Categoría', 'Cajas salidas', 'Kg salidos', 'Importe (MXN)', 'Precio prom. ponderado salidas (MXN/kg)', '% del total', '% acumulado', 'Existencia (cajas)', 'Existencia (kg)', 'Precio prom. ponderado existencia (MXN/kg)', 'Días de cobertura'],
+            ['Clase', 'Producto', 'Categoría', 'Cajas salidas', 'Kg salidos', 'Importe (MXN)', '% del total', '% acumulado', 'Existencia (cajas)', 'Existencia (kg)', 'Días de cobertura'],
             $rows,
-            fn (array $r): array => [$r['class'], $r['name'], $r['category'], $r['out_boxes'], $r['out_kg'], $r['out_amount'], $r['out_avg_price'], $r['share'], $r['cumulative'], $r['stock_boxes'], $r['stock_kg'], $r['stock_avg_price'], $r['coverage_days']],
+            fn (array $r): array => [$r['class'], $r['name'], $r['category'], $r['out_boxes'], $r['out_kg'], $r['out_amount'], $r['share'], $r['cumulative'], $r['stock_boxes'], $r['stock_kg'], $r['coverage_days']],
         );
     }
 

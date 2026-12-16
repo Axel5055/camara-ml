@@ -36,6 +36,7 @@ use App\Livewire\Reports\InventoryReport;
 use App\Livewire\Reports\LowStock;
 use App\Livewire\Reports\MovementsReport;
 use App\Livewire\Reports\PriceReport;
+use App\Livewire\Reports\WeightedPriceReport;
 use App\Livewire\Temperatures\TemperatureLog;
 use App\Models\ExitRequest;
 use App\Models\Transfer;
@@ -135,6 +136,7 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
             Route::livewire('salidas', ExitsReport::class)->name('reports.exits');
             Route::livewire('movimientos', MovementsReport::class)->name('reports.movements');
             Route::livewire('curva-abc', AbcReport::class)->name('reports.abc');
+            Route::livewire('promedio-ponderado', WeightedPriceReport::class)->name('reports.weighted-price');
             Route::livewire('existencias-bajas', LowStock::class)->name('reports.low-stock');
         });
     });

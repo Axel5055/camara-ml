@@ -114,24 +114,3 @@ it('is closed to administrators and warehouse users', function () {
     $this->actingAs($w['warehouse'])->get(route('reports.abc'))->assertForbidden();
     $this->actingAs(User::factory()->admin()->create())->get(route('reports.abc'))->assertForbidden();
 });
-
-it('gives the weighted average price per kilo of what left and of what is in stock', function () {
-    $w = abcWorld();
-    $product = Product::factory()->create(['name' => 'PONDERADO']);
-
-    app(RegisterEntry::class)->handle($w['super'], $w['chamber'], [
-        ['product_id' => $product->id, 'boxes_count' => 1, 'weight_per_box_kg' => '10', 'price_per_kg_mxn' => '40.00'],
-    ]);
-    app(RegisterEntry::class)->handle($w['super'], $w['chamber'], [
-        ['product_id' => $product->id, 'boxes_count' => 1, 'weight_per_box_kg' => '30', 'price_per_kg_mxn' => '60.00'],
-        ['product_id' => $product->id, 'boxes_count' => 1, 'weight_per_box_kg' => '10', 'price_per_kg_mxn' => '100.00'],
-    ]);
-
-    $ids = Box::query()->where('product_id', $product->id)->whereIn('initial_weight_kg', ['10.000', '30.000'])->where('price_per_kg_mxn', '<', 100)->pluck('id')->all();
-    app(RegisterExit::class)->handle($w['warehouse'], $w['chamber'], $w['dest'], null, 'Ana', $ids);
-
-    $row = collect(Livewire::actingAs($w['super'])->test(AbcReport::class)->viewData('rows'))->firstWhere('name', 'PONDERADO');
-
-    expect($row['out_avg_price'])->toBe('55.00')
-        ->and($row['stock_avg_price'])->toBe('100.00');
-});
