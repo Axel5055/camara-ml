@@ -249,6 +249,7 @@ class CorrectEntry extends InventoryOperation
                     'entered_at' => $date,
                     'status' => BoxStatus::Available->value,
                     'current_chamber_id' => $entry->chamber_id,
+                    'chamber_section_id' => $item->chamber_section_id,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];

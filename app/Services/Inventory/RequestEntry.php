@@ -46,7 +46,7 @@ class RequestEntry extends InventoryOperation
             return $existing;
         }
 
-        $groups = $this->registerEntry->normalizeGroups($groups);
+        $groups = $this->registerEntry->normalizeGroups($groups, $chamber);
         $products = Product::query()->with('category')->whereKey(array_column($groups, 'product_id'))->get()->keyBy('id');
         $totalBoxes = 0;
         $totalWeight = '0.000';

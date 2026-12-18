@@ -96,6 +96,7 @@
                         @if ($canManage)
                             <flux:table.cell align="end">
                                 <div class="flex justify-end gap-1">
+                                    <flux:button size="sm" variant="ghost" icon="map" :href="route('admin.chambers.plan', $chamber)" wire:navigate>Plano</flux:button>
                                     <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $chamber->id }})">Editar</flux:button>
                                     <flux:button size="sm" variant="ghost" :icon="$chamber->is_active ? 'pause' : 'play'" wire:click="toggle({{ $chamber->id }})">{{ $chamber->is_active ? 'Desactivar' : 'Activar' }}</flux:button>
                                 </div>

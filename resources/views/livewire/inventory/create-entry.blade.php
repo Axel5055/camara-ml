@@ -5,7 +5,7 @@
 
     <x-draft-recovery
         draft-key="entry"
-        :fields="['chamberId', 'notes', 'clientToken', 'lines', 'productId', 'boxesCount', 'weight', 'cost']"
+        :fields="['chamberId', 'notes', 'clientToken', 'lines', 'productId', 'sectionId', 'boxesCount', 'weight', 'cost']"
         noun="entrada"
     />
 
@@ -46,7 +46,7 @@
                     <flux:heading size="lg">Datos de la entrada</flux:heading>
                 </div>
 
-                <flux:select wire:model="chamberId" label="Cámara de destino">
+                <flux:select wire:model.live="chamberId" label="Cámara de destino">
                     <flux:select.option value="">Selecciona una cámara</flux:select.option>
                     @foreach ($chambers as $chamber)
                         <flux:select.option :value="$chamber->id">{{ $chamber->branch->name }} · {{ $chamber->name }}</flux:select.option>
@@ -66,6 +66,17 @@
 
                 <x-product-search :products="$products" wire:key="product-search" />
                 <flux:error name="productId" />
+
+                @if ($sections->isNotEmpty())
+                    <div class="space-y-2" data-test="entry-section-picker">
+                        <flux:label>Sección donde se acomodan</flux:label>
+                        <x-chamber-plan :chamber="$chambers->firstWhere('id', $chamberId)" :sections="$sections" :selected="$sectionId" action="selectSection" wire:key="plan-{{ $chamberId }}" />
+                        <flux:text class="text-xs">
+                            {{ $sectionId ? 'Sección elegida: '.$sections->firstWhere('id', $sectionId)?->name : 'Toca la sección del plano.' }}
+                        </flux:text>
+                        <flux:error name="sectionId" />
+                    </div>
+                @endif
 
                 <flux:input wire:model.live.debounce.400ms="boxesCount" label="Cantidad de cajas" type="number" min="1" />
 
@@ -116,6 +127,9 @@
                     <flux:table.columns>
                         <flux:table.column align="center" class="w-px">#</flux:table.column>
                         <flux:table.column>Producto</flux:table.column>
+                        @if ($sections->isNotEmpty())
+                            <flux:table.column>Sección</flux:table.column>
+                        @endif
                         <flux:table.column align="end">Cajas</flux:table.column>
                         <flux:table.column align="end">Peso por caja</flux:table.column>
                         <flux:table.column align="end">Costo por kg</flux:table.column>
@@ -156,6 +170,16 @@
                                         </div>
                                     </details>
                                 </flux:table.cell>
+                                @if ($sections->isNotEmpty())
+                                    <flux:table.cell>
+                                        <flux:select wire:model.live="lines.{{ $index }}.section_id" size="sm" class="min-w-24" data-test="entry-line-section-{{ $index }}">
+                                            <flux:select.option value="">Elegir</flux:select.option>
+                                            @foreach ($sections as $section)
+                                                <flux:select.option :value="$section->id">{{ $section->name }}</flux:select.option>
+                                            @endforeach
+                                        </flux:select>
+                                    </flux:table.cell>
+                                @endif
                                 <flux:table.cell align="end" class="tabular-nums font-medium">{{ number_format($line['boxes_count']) }}</flux:table.cell>
                                 <flux:table.cell align="end" class="tabular-nums">{{ $line['weight'] }} kg</flux:table.cell>
                                 <flux:table.cell align="end" class="tabular-nums">${{ number_format((float) $line['cost'], 2) }}</flux:table.cell>
@@ -169,7 +193,7 @@
                             </flux:table.row>
                         @empty
                             <flux:table.row>
-                                <flux:table.cell :colspan="$showCosts ? 8 : 7" class="py-12 text-center text-zinc-500">
+                                <flux:table.cell :colspan="($showCosts ? 8 : 7) + ($sections->isNotEmpty() ? 1 : 0)" class="py-12 text-center text-zinc-500">
                                     <flux:icon name="archive-box-arrow-down" class="mx-auto mb-2 size-8 text-zinc-300 dark:text-zinc-600" />
                                     Aún no hay cajas en la entrada.<br>
                                     Elige un producto, captura cantidad, peso y costo, y presiona "Agregar cajas".

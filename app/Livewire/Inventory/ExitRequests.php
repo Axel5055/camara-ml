@@ -136,7 +136,8 @@ class ExitRequests extends Component
                 ->orderBy('entered_at')
                 ->orderBy('id')
                 ->limit(max(self::BOXES_LISTED, $item->boxes_requested))
-                ->get(['id', 'barcode', 'current_weight_kg', 'entered_at']),
+                ->with('section:id,chamber_id,name')
+                ->get(['id', 'barcode', 'current_weight_kg', 'entered_at', 'current_chamber_id', 'chamber_section_id']),
         ]);
     }
 

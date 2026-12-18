@@ -110,6 +110,14 @@
                 <flux:input wire:model="quantity" wire:keydown.enter.prevent="addProduct" label="Cantidad de cajas" type="number" min="1"
                     :description="$availableForProduct !== null ? 'Disponibles: '.number_format($availableForProduct) : null" />
 
+                @if ($productLocations !== '')
+                    <div class="flex items-start gap-2 rounded-lg bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" data-test="exit-product-sections">
+                        <flux:icon name="map-pin" class="size-5 shrink-0" />
+                        <span>Sección: <span class="font-semibold">{{ $productLocations }}</span></span>
+                    </div>
+                    <x-chamber-plan :chamber="$planChamber" :sections="$planSections" :counts="$planCounts" :highlight="array_keys($planCounts)" :dim-others="true" wire:key="exit-plan-{{ $originChamberId }}-{{ $productId }}" />
+                @endif
+
                 <div class="flex items-center justify-between gap-2">
                     <flux:button variant="ghost" wire:click="clearAll" icon="arrow-path">Limpiar</flux:button>
                     <flux:button variant="primary" wire:click="addProduct" wire:loading.attr="disabled" wire:target="addProduct" icon="plus">Agregar cajas</flux:button>
@@ -160,6 +168,9 @@
                                 <flux:table.cell align="center" class="w-px tabular-nums text-zinc-500">{{ $loop->iteration }}</flux:table.cell>
                                 <flux:table.cell>
                                     <div class="font-medium text-zinc-900 dark:text-white">{{ $line['product'] }}</div>
+                                    @if ($line['locations'] !== '')
+                                        <div class="text-xs font-medium text-sky-700 dark:text-sky-300" data-test="exit-line-sections">Sección: {{ $line['locations'] }}</div>
+                                    @endif
                                     <details class="mt-1">
                                         <summary class="cursor-pointer text-xs text-zinc-500">Ver códigos{{ $line['count'] > $perLine ? ' (primeros '.$perLine.')' : '' }}</summary>
                                         <div class="mt-1 flex max-h-40 flex-wrap gap-1 overflow-y-auto">
@@ -252,6 +263,13 @@
                                 <div class="mt-0.5 whitespace-nowrap text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">${{ number_format((float) $variant['price'], 2) }} <span class="text-sm font-normal text-zinc-500">MXN</span></div>
                             </div>
                         </div>
+
+                        @if (($variantLocations[$index] ?? '') !== '')
+                            <div class="mt-3 flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200" data-test="variant-sections">
+                                <flux:icon name="map-pin" class="size-4 shrink-0 translate-y-0.5" />
+                                <span>Sección: <span class="font-semibold">{{ $variantLocations[$index] }}</span></span>
+                            </div>
+                        @endif
 
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 pt-3 dark:border-zinc-700">
                             <flux:badge size="sm" color="zinc" icon="archive-box">{{ number_format($variant['available']) }} disponibles</flux:badge>

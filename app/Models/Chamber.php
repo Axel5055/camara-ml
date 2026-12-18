@@ -18,9 +18,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $code
  * @property string $name
  * @property bool $is_active
+ * @property int $plan_columns
+ * @property int $plan_rows
  * @property-read Branch $branch
  */
-#[Fillable(['branch_id', 'code', 'name', 'is_active'])]
+#[Fillable(['branch_id', 'code', 'name', 'is_active', 'plan_columns', 'plan_rows'])]
 class Chamber extends Model
 {
     /** @use HasFactory<ChamberFactory> */
@@ -105,6 +107,16 @@ class Chamber extends Model
     public function boxes(): HasMany
     {
         return $this->hasMany(Box::class, 'current_chamber_id');
+    }
+
+    /**
+     * Sections of the floor plan.
+     *
+     * @return HasMany<ChamberSection, $this>
+     */
+    public function sections(): HasMany
+    {
+        return $this->hasMany(ChamberSection::class);
     }
 
     /**

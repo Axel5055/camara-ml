@@ -57,6 +57,14 @@
                     <flux:select.option :value="$chamber->id">{{ $chamber->branch->name }} · {{ $chamber->name }}</flux:select.option>
                 @endforeach
             </flux:select>
+            @if ($sections->isNotEmpty() && ! $isSummary)
+                <flux:select wire:model.live="sectionId" label="Sección de la cámara" data-test="stock-section-filter">
+                    <flux:select.option value="">Todas las secciones</flux:select.option>
+                    @foreach ($sections as $section)
+                        <flux:select.option :value="$section->id">{{ $section->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            @endif
             <flux:select wire:model.live="categoryId" label="Categoría">
                 <flux:select.option value="">Todas las categorías</flux:select.option>
                 @foreach ($categories as $category)
@@ -171,6 +179,9 @@
                             @if ($box->currentChamber)
                                 <div>{{ $box->currentChamber->name }}</div>
                                 <div class="text-xs text-zinc-500">{{ $box->currentChamber->branch->name }}</div>
+                                @if ($box->section && $box->section->chamber_id === $box->current_chamber_id)
+                                    <flux:badge size="sm" color="sky" icon="map-pin" class="mt-1" data-test="box-section">{{ $box->section->name }}</flux:badge>
+                                @endif
                             @else
                                 <span class="text-zinc-400">—</span>
                             @endif

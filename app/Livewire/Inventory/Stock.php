@@ -8,6 +8,7 @@ use App\Livewire\Concerns\ReportsInventoryErrors;
 use App\Models\Box;
 use App\Models\Category;
 use App\Models\Chamber;
+use App\Models\ChamberSection;
 use App\Models\Product;
 use App\Services\Inventory\AddBoxesToChamber;
 use App\Services\Inventory\AdjustStockSummary;
@@ -31,6 +32,8 @@ class Stock extends Component
     use InteractsWithChambers, ReportsInventoryErrors, WithPagination;
 
     public ?int $chamberId = null;
+
+    public ?int $sectionId = null;
 
     public ?int $categoryId = null;
 
@@ -138,6 +141,14 @@ class Stock extends Component
         $this->resetPage();
     }
 
+    /**
+     * Sections belong to one chamber, so the filter starts over when the chamber changes.
+     */
+    public function updatedChamberId(): void
+    {
+        $this->sectionId = null;
+    }
+
     public function showView(string $view): void
     {
         $this->view = $view === 'summary' ? 'summary' : 'boxes';
@@ -157,6 +168,7 @@ class Stock extends Component
             ->when($visible !== null, fn (Builder $query) => $query->whereIn('current_chamber_id', $visible))
             ->when($this->chamberId, fn (Builder $query) => $query->where('current_chamber_id', $this->chamberId))
             ->when($this->categoryId, fn (Builder $query) => $query->where('category_id', $this->categoryId))
+            ->when($this->chamberId && $this->sectionId, fn (Builder $query) => $query->where('chamber_section_id', $this->sectionId))
             ->when($this->productId, fn (Builder $query) => $query->where('product_id', $this->productId))
             ->when(trim($this->search) !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
                 ->where('barcode', 'like', '%'.strtoupper(trim($this->search)).'%')
@@ -355,7 +367,7 @@ class Stock extends Component
 
     public function render(): View
     {
-        $columns = ['id', 'barcode', 'product_id', 'category_id', 'initial_weight_kg', 'current_weight_kg', 'price_per_kg_mxn', 'unit_cost_mxn', 'entered_at', 'status', 'current_chamber_id'];
+        $columns = ['id', 'barcode', 'product_id', 'category_id', 'initial_weight_kg', 'current_weight_kg', 'price_per_kg_mxn', 'unit_cost_mxn', 'entered_at', 'status', 'current_chamber_id', 'chamber_section_id'];
         $isSummary = $this->view === 'summary';
 
         $summary = ($isSummary ? $this->visibleBoxes()->where('status', BoxStatus::Available->value) : $this->filteredBoxes())->toBase()
@@ -376,12 +388,15 @@ class Stock extends Component
                 : '',
             'boxes' => $isSummary ? null : $this->filteredBoxes()
                 ->select($columns)
-                ->with(['product:id,name,code', 'category:id,name', 'currentChamber:id,name,branch_id', 'currentChamber.branch:id,name'])
+                ->with(['product:id,name,code', 'category:id,name', 'currentChamber:id,name,branch_id', 'currentChamber.branch:id,name', 'section:id,chamber_id,name'])
                 ->orderByDesc('entered_at')
                 ->orderBy('id')
                 ->paginate(25),
             'summary' => $summary,
             'chambers' => $this->accessibleChambers(),
+            'sections' => $this->chamberId && $this->accessibleChambers()->contains('id', $this->chamberId)
+                ? ChamberSection::query()->where('chamber_id', $this->chamberId)->orderBy('name')->get(['id', 'name'])
+                : collect(),
             'allProducts' => Auth::user()->isSuperAdmin()
                 ? Product::query()->orderBy('name')->get(['id', 'name', 'code'])
                 : collect(),

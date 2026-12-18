@@ -129,7 +129,7 @@ class EntryDetail extends Component
     public function render(): View
     {
         $isConfirmed = $this->entry->status === DocumentStatus::Confirmed;
-        $items = $this->entry->items()->with('product:id,name,code,category_id', 'product.category:id,name')->orderBy('id')->get();
+        $items = $this->entry->items()->with('product:id,name,code,category_id', 'product.category:id,name', 'section:id,chamber_id,name')->orderBy('id')->get();
 
         return view('livewire.inventory.entry-detail', [
             'chamber' => $this->entry->chamber()->with('branch:id,name')->first(),
@@ -146,7 +146,7 @@ class EntryDetail extends Component
                 ->when(trim($this->search) !== '', fn ($query) => $query->where(fn ($match) => $match
                     ->where('barcode', 'like', '%'.trim($this->search).'%')
                     ->orWhereHas('product', fn ($product) => $product->where('name', 'like', '%'.trim($this->search).'%')->orWhere('code', 'like', '%'.trim($this->search).'%'))))
-                ->with(['product:id,name', 'currentChamber:id,name'])
+                ->with(['product:id,name', 'currentChamber:id,name', 'section:id,chamber_id,name'])
                 ->orderBy('id')
                 ->paginate(25),
             'showCosts' => Gate::allows('view-costs'),

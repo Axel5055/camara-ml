@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $entry_id
  * @property int $product_id
+ * @property int|null $chamber_section_id
  * @property int $boxes_count
  * @property string $weight_per_box_kg
  * @property string $price_per_kg_mxn
@@ -41,6 +42,14 @@ class EntryItem extends Model
     public function entry(): BelongsTo
     {
         return $this->belongsTo(Entry::class);
+    }
+
+    /**
+     * @return BelongsTo<ChamberSection, $this>
+     */
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(ChamberSection::class, 'chamber_section_id');
     }
 
     /**

@@ -31,7 +31,7 @@ class RegisterEntry extends InventoryOperation
      * Register a goods entry. Individual and bulk entries use this same path: a single group of one box,
      * or several groups with different weights and prices per kilo.
      *
-     * @param  array<int, array{product_id: int, boxes_count: int, weight_per_box_kg: string|int|float, price_per_kg_mxn: string|int|float, manual_barcodes?: array<int, string>, manual_barcode_origin?: string|null}>  $groups
+     * @param  array<int, array{product_id: int, boxes_count: int, weight_per_box_kg: string|int|float, price_per_kg_mxn: string|int|float, chamber_section_id?: int|string|null, manual_barcodes?: array<int, string>, manual_barcode_origin?: string|null}>  $groups
      */
     public function handle(
         User $user,
@@ -49,7 +49,7 @@ class RegisterEntry extends InventoryOperation
             return $existing;
         }
 
-        $groups = $this->normalizeGroups($groups);
+        $groups = $this->normalizeGroups($groups, $chamber);
         $generatedNeeded = array_sum(array_map(fn (array $g): int => $g['boxes_count'] - count($g['manual_barcodes']), $groups));
 
         // Reserve numbers in short, separate transactions BEFORE the business transaction.
@@ -103,6 +103,7 @@ class RegisterEntry extends InventoryOperation
 
                 $item = $entry->items()->create([
                     'product_id' => $product->id,
+                    'chamber_section_id' => $group['chamber_section_id'],
                     'boxes_count' => $group['boxes_count'],
                     'weight_per_box_kg' => $group['weight_per_box_kg'],
                     'price_per_kg_mxn' => $group['price_per_kg_mxn'],
@@ -132,6 +133,7 @@ class RegisterEntry extends InventoryOperation
                         'entered_at' => $occurredAt,
                         'status' => BoxStatus::Available->value,
                         'current_chamber_id' => $chamber->id,
+                        'chamber_section_id' => $group['chamber_section_id'],
                         'created_at' => now(),
                         'updated_at' => now(),
                     ];
@@ -170,9 +172,9 @@ class RegisterEntry extends InventoryOperation
      * Validates and normalizes the groups of boxes; also used to check an entry request before it is stored.
      *
      * @param  array<int, array<string, mixed>>  $groups
-     * @return list<array{product_id: int, boxes_count: int, weight_per_box_kg: string, price_per_kg_mxn: string, unit_cost_mxn: string, manual_barcodes: list<string>, manual_barcode_origin: string|null}>
+     * @return list<array{product_id: int, chamber_section_id: int|null, boxes_count: int, weight_per_box_kg: string, price_per_kg_mxn: string, unit_cost_mxn: string, manual_barcodes: list<string>, manual_barcode_origin: string|null}>
      */
-    public function normalizeGroups(array $groups): array
+    public function normalizeGroups(array $groups, ?Chamber $chamber = null): array
     {
         if ($groups === []) {
             throw new InventoryException('La entrada necesita al menos un grupo de cajas.');
@@ -218,6 +220,7 @@ class RegisterEntry extends InventoryOperation
 
             $normalized[] = [
                 'product_id' => (int) ($group['product_id'] ?? 0),
+                'chamber_section_id' => $chamber === null ? null : $this->resolveSectionId($chamber, $group['chamber_section_id'] ?? null),
                 'boxes_count' => $count,
                 'weight_per_box_kg' => $weight,
                 'price_per_kg_mxn' => $price,
@@ -228,6 +231,25 @@ class RegisterEntry extends InventoryOperation
         }
 
         return $normalized;
+    }
+
+    /**
+     * The section of the chamber's plan where a group goes. Chambers with a plan (at least one active section)
+     * require one; the others keep working without it.
+     */
+    private function resolveSectionId(Chamber $chamber, mixed $sectionId): ?int
+    {
+        $sections = $chamber->sections()->where('is_active', true)->pluck('id');
+
+        if ($sections->isEmpty()) {
+            return null;
+        }
+
+        if (! is_numeric($sectionId) || ! $sections->contains((int) $sectionId)) {
+            throw new InventoryException("Elige la sección de la cámara {$chamber->name} donde se acomodará cada grupo de cajas.");
+        }
+
+        return (int) $sectionId;
     }
 
     /**

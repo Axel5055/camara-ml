@@ -8,6 +8,7 @@ use App\Livewire\Concerns\ChoosesTicketCopies;
 use App\Livewire\Concerns\InteractsWithChambers;
 use App\Livewire\Concerns\ReportsInventoryErrors;
 use App\Models\Chamber;
+use App\Models\ChamberSection;
 use App\Models\Product;
 use App\Services\Barcodes\BarcodeGenerator;
 use App\Services\Inventory\RegisterEntry;
@@ -16,6 +17,7 @@ use App\Support\Decimal;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -38,6 +40,9 @@ class CreateEntry extends Component
 
     public ?int $productId = null;
 
+    /** Section of the chamber's plan chosen for the group being captured. */
+    public ?int $sectionId = null;
+
     public string $boxesCount = '1';
 
     public string $weight = '';
@@ -51,7 +56,7 @@ class CreateEntry extends Component
     /**
      * Groups of boxes already captured for this entry.
      *
-     * @var array<int, array{product_id: int, product: string, code: string, boxes_count: int, weight: string, cost: string, manual: array<int, string>, origin: string|null}>
+     * @var array<int, array{product_id: int, section_id: int|null, product: string, code: string, boxes_count: int, weight: string, cost: string, manual: array<int, string>, origin: string|null}>
      */
     public array $lines = [];
 
@@ -60,6 +65,40 @@ class CreateEntry extends Component
         $this->occurredAt = now()->format('Y-m-d\TH:i');
         $this->clientToken = (string) Str::uuid();
         $this->chamberId = $this->onlyChamberId();
+    }
+
+    /**
+     * Active sections of the plan of the selected chamber (empty when it has no plan).
+     *
+     * @return Collection<int, ChamberSection>
+     */
+    private function sections(): Collection
+    {
+        if (! $this->chamberId || ! $this->accessibleChambers()->contains('id', $this->chamberId)) {
+            return new Collection;
+        }
+
+        return ChamberSection::query()
+            ->where('chamber_id', $this->chamberId)
+            ->where('is_active', true)
+            ->orderBy('grid_row')->orderBy('grid_column')
+            ->get();
+    }
+
+    /**
+     * Sections belong to one chamber: changing it clears the choice already made for the groups.
+     */
+    public function updatedChamberId(): void
+    {
+        $this->sectionId = null;
+        $this->lines = array_map(fn (array $line): array => [...$line, 'section_id' => null], $this->lines);
+    }
+
+    public function selectSection(int $id): void
+    {
+        if ($this->sections()->contains('id', $id)) {
+            $this->sectionId = $this->sectionId === $id ? null : $id;
+        }
     }
 
     public function addLine(BarcodeGenerator $barcodes): void
@@ -78,6 +117,12 @@ class CreateEntry extends Component
             'weight' => 'el peso por caja',
             'cost' => 'el costo por kg',
         ]);
+
+        if ($this->sections()->isNotEmpty() && ! $this->sections()->contains('id', $this->sectionId)) {
+            $this->addError('sectionId', 'Elige la sección de la cámara donde se acomodarán estas cajas.');
+
+            return;
+        }
 
         try {
             $weight = Decimal::normalize($this->weight, Decimal::WEIGHT_SCALE);
@@ -116,6 +161,7 @@ class CreateEntry extends Component
 
         $this->lines[] = [
             'product_id' => $product->id,
+            'section_id' => $this->sections()->contains('id', $this->sectionId) ? $this->sectionId : null,
             'product' => $product->name,
             'code' => $product->code,
             'boxes_count' => (int) $this->boxesCount,
@@ -156,11 +202,12 @@ class CreateEntry extends Component
             ->whereIn('id', array_filter(array_map(fn (array $line): int => is_numeric($line['product_id'] ?? null) ? (int) $line['product_id'] : 0, $rawLines)))
             ->get()->keyBy('id');
 
+        $sectionIds = $this->sections()->pluck('id')->all();
         $this->lines = [];
         $dropped = 0;
 
         foreach ($rawLines as $raw) {
-            $line = $this->restoredLine($raw, $products->get((int) ($raw['product_id'] ?? 0)), $barcodes);
+            $line = $this->restoredLine($raw, $products->get((int) ($raw['product_id'] ?? 0)), $barcodes, $sectionIds);
 
             if ($line === null) {
                 $dropped++;
@@ -182,9 +229,10 @@ class CreateEntry extends Component
 
     /**
      * @param  array<string, mixed>  $raw
-     * @return array{product_id: int, product: string, code: string, boxes_count: int, weight: string, cost: string, manual: array<int, string>, origin: string|null}|null
+     * @param  array<int, int>  $sectionIds
+     * @return array{product_id: int, section_id: int|null, product: string, code: string, boxes_count: int, weight: string, cost: string, manual: array<int, string>, origin: string|null}|null
      */
-    private function restoredLine(array $raw, ?Product $product, BarcodeGenerator $barcodes): ?array
+    private function restoredLine(array $raw, ?Product $product, BarcodeGenerator $barcodes, array $sectionIds): ?array
     {
         $boxesCount = $raw['boxes_count'] ?? null;
 
@@ -215,6 +263,7 @@ class CreateEntry extends Component
 
         return [
             'product_id' => $product->id,
+            'section_id' => is_numeric($raw['section_id'] ?? null) && in_array((int) $raw['section_id'], $sectionIds, true) ? (int) $raw['section_id'] : null,
             'product' => $product->name,
             'code' => (string) $product->code,
             'boxes_count' => (int) $boxesCount,
@@ -238,6 +287,12 @@ class CreateEntry extends Component
             $this->productId = $productId;
         }
 
+        $sectionId = is_numeric($draft['sectionId'] ?? null) ? (int) $draft['sectionId'] : 0;
+
+        if ($sectionId > 0 && $this->sections()->contains('id', $sectionId)) {
+            $this->sectionId = $sectionId;
+        }
+
         $boxes = $draft['boxesCount'] ?? null;
 
         if (is_numeric($boxes) && ctype_digit((string) $boxes) && (int) $boxes >= 1 && (int) $boxes <= 100000) {
@@ -259,7 +314,7 @@ class CreateEntry extends Component
 
     public function clearAll(): void
     {
-        $this->reset('lines', 'productId', 'weight', 'cost', 'manual', 'origin');
+        $this->reset('lines', 'productId', 'sectionId', 'weight', 'cost', 'manual', 'origin');
         $this->boxesCount = '1';
         $this->resetErrorBag();
     }
@@ -277,6 +332,14 @@ class CreateEntry extends Component
 
         if ($this->lines === []) {
             $this->addError('operation', 'Agrega al menos un grupo de cajas a la entrada.');
+
+            return false;
+        }
+
+        $sectionIds = $this->sections()->pluck('id');
+
+        if ($sectionIds->isNotEmpty() && collect($this->lines)->contains(fn (array $line): bool => ! $sectionIds->contains($line['section_id'] ?? null))) {
+            $this->addError('operation', 'Elige la sección de la cámara para todos los grupos de cajas.');
 
             return false;
         }
@@ -304,6 +367,7 @@ class CreateEntry extends Component
 
         $payload = array_map(fn (array $line): array => [
             'product_id' => $line['product_id'],
+            'chamber_section_id' => $line['section_id'] ?? null,
             'boxes_count' => $line['boxes_count'],
             'weight_per_box_kg' => $line['weight'],
             'price_per_kg_mxn' => $line['cost'],
@@ -429,6 +493,7 @@ class CreateEntry extends Component
         return view('livewire.inventory.create-entry', [
             'draft' => $this->draft(),
             'chambers' => $this->accessibleChambers(),
+            'sections' => $this->sections(),
             'products' => Product::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'code']),
             'summaries' => $summaries,
             'totals' => ['boxes' => $totalBoxes, 'weight' => $totalWeight, 'cost' => $totalCost],

@@ -268,6 +268,9 @@
                                             <label @class(['flex items-center gap-2 rounded-md px-2 py-1 text-sm', 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-700/40' => ! $blocked, 'cursor-not-allowed opacity-50' => $blocked]) wire:key="box-{{ $box->id }}">
                                                 <input type="checkbox" value="{{ $box->id }}" wire:model.live="selected.{{ $item->product_id }}" @disabled($blocked) class="rounded border-zinc-300" data-test="request-box-{{ $box->id }}" />
                                                 <span class="font-mono text-xs">{{ $box->barcode }}</span>
+                                                @if ($box->section && $box->section->chamber_id === $box->current_chamber_id)
+                                                    <span class="rounded bg-sky-100 px-1.5 text-xs font-semibold text-sky-800 dark:bg-sky-500/20 dark:text-sky-200" data-test="request-box-section">{{ $box->section->name }}</span>
+                                                @endif
                                                 <span class="ms-auto text-xs text-zinc-500">{{ $box->current_weight_kg }} kg · {{ $box->entered_at->format('d/m/y') }}</span>
                                             </label>
                                         @endforeach

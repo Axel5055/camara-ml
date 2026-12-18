@@ -102,7 +102,7 @@
 
     <div class="space-y-2">
         <flux:heading size="lg">Grupos de la entrada</flux:heading>
-        <x-product-summary :rows="$items->map(fn ($item) => ['product' => $item->product->name, 'sub' => $item->product->category->name, 'boxes' => $item->boxes_count, 'per_box' => $item->weight_per_box_kg.' kg', 'price' => '$'.number_format((float) $item->price_per_kg_mxn, 2), 'kg' => $item->total_weight_kg, 'amount' => $item->total_cost_mxn])" :show-costs="$showCosts" :show-per-box="true" test-id="entry-groups-table" total-test-id="entry-groups-total" />
+        <x-product-summary :rows="$items->map(fn ($item) => ['product' => $item->product->name, 'sub' => $item->product->category->name.($item->section ? ' · Sección '.$item->section->name : ''), 'boxes' => $item->boxes_count, 'per_box' => $item->weight_per_box_kg.' kg', 'price' => '$'.number_format((float) $item->price_per_kg_mxn, 2), 'kg' => $item->total_weight_kg, 'amount' => $item->total_cost_mxn])" :show-costs="$showCosts" :show-per-box="true" test-id="entry-groups-table" total-test-id="entry-groups-total" />
     </div>
 
     <div class="space-y-2">
@@ -120,6 +120,7 @@
                     <flux:table.column align="end">Peso inicial</flux:table.column>
                     <flux:table.column align="end">Peso actual</flux:table.column>
                     <flux:table.column>Ubicación actual</flux:table.column>
+                    <flux:table.column>Sección</flux:table.column>
                     <flux:table.column>Estado</flux:table.column>
                     <flux:table.column></flux:table.column>
                 </flux:table.columns>
@@ -131,6 +132,7 @@
                             <flux:table.cell align="end" class="tabular-nums">{{ $box->initial_weight_kg }} kg</flux:table.cell>
                             <flux:table.cell align="end" class="tabular-nums">{{ $box->current_weight_kg }} kg</flux:table.cell>
                             <flux:table.cell>{{ $box->currentChamber?->name ?? '—' }}</flux:table.cell>
+                            <flux:table.cell data-test="entry-box-section">{{ $box->section && $box->section->chamber_id === $box->current_chamber_id ? $box->section->name : '—' }}</flux:table.cell>
                             <flux:table.cell>
                                 <flux:badge size="sm" :color="$box->status->color()">{{ $box->status->label() }}</flux:badge>
                                 @if ($box->voided_at)
@@ -143,7 +145,7 @@
                         </flux:table.row>
                     @empty
                         <flux:table.row>
-                            <flux:table.cell colspan="7" class="py-8 text-center text-zinc-500">No hay cajas que coincidan con la búsqueda.</flux:table.cell>
+                            <flux:table.cell colspan="8" class="py-8 text-center text-zinc-500">No hay cajas que coincidan con la búsqueda.</flux:table.cell>
                         </flux:table.row>
                     @endforelse
                 </flux:table.rows>

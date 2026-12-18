@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $voided_at
  * @property BoxStatus $status
  * @property int|null $current_chamber_id
+ * @property int|null $chamber_section_id
  * @property-read Product $product
  * @property-read Category $category
  */
@@ -67,6 +68,17 @@ class Box extends Model
     public function isPartial(): bool
     {
         return Decimal::cmp($this->current_weight_kg, $this->initial_weight_kg, Decimal::WEIGHT_SCALE) < 0;
+    }
+
+    /**
+     * Section of the chamber's plan where the box was placed on entry. It only holds while the box is still in the
+     * chamber that section belongs to.
+     *
+     * @return BelongsTo<ChamberSection, $this>
+     */
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(ChamberSection::class, 'chamber_section_id');
     }
 
     /**

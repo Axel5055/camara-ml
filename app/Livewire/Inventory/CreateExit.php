@@ -8,6 +8,7 @@ use App\Livewire\Concerns\ReportsInventoryErrors;
 use App\Models\Box;
 use App\Models\Branch;
 use App\Models\Chamber;
+use App\Models\ChamberSection;
 use App\Models\Product;
 use App\Services\Inventory\RegisterExit;
 use App\Support\Decimal;
@@ -512,6 +513,42 @@ class CreateExit extends Component
         }
     }
 
+    /**
+     * Where the chosen product is on the origin chamber's plan, and where each variant offered in the modal is.
+     *
+     * @return array<string, mixed>
+     */
+    private function locationViewData(bool $allowed): array
+    {
+        $data = ['productLocations' => '', 'planChamber' => null, 'planSections' => collect(), 'planCounts' => [], 'variantLocations' => []];
+
+        if (! $allowed) {
+            return $data;
+        }
+
+        if ($this->productId) {
+            $counts = ChamberSection::placementOf($this->availableBoxes($this->productId))['counts'];
+            $data['productLocations'] = ChamberSection::locationsOf($this->availableBoxes($this->productId));
+
+            if ($counts !== []) {
+                $data['planChamber'] = Chamber::query()->find($this->originChamberId);
+                $data['planSections'] = ChamberSection::query()->where('chamber_id', $this->originChamberId)
+                    ->where(fn (Builder $query) => $query->where('is_active', true)->orWhereIn('id', array_keys($counts)))
+                    ->get();
+                $data['planCounts'] = $counts;
+            }
+        }
+
+        if ($this->pendingProductId !== null) {
+            foreach ($this->variants as $index => $variant) {
+                $data['variantLocations'][$index] = ChamberSection::locationsOf($this->availableBoxes($this->pendingProductId)
+                    ->where('current_weight_kg', $variant['weight'])->where('price_per_kg_mxn', $variant['price']));
+            }
+        }
+
+        return $data;
+    }
+
     public function render(): View
     {
         $allowed = $this->originIsAllowed();
@@ -527,7 +564,9 @@ class CreateExit extends Component
             $boxCost = Decimal::costOf($line['weight'], $line['price']);
             $cost = Decimal::mul($boxCost, (string) $count, Decimal::MONEY_SCALE);
 
-            $summaries[] = [...$line, 'count' => $count, 'total_weight' => $weight, 'total_cost' => $cost];
+            $locations = ChamberSection::locationsOf(Box::query()->whereIn('id', $line['box_ids']));
+
+            $summaries[] = [...$line, 'count' => $count, 'total_weight' => $weight, 'total_cost' => $cost, 'locations' => $locations];
             $totalBoxes += $count;
             $totalWeight = Decimal::add($totalWeight, $weight, Decimal::WEIGHT_SCALE);
             $totalCost = Decimal::add($totalCost, $cost, Decimal::MONEY_SCALE);
@@ -546,6 +585,7 @@ class CreateExit extends Component
                     ->orderBy('name')->get(['id', 'name', 'code'])
                 : collect(),
             'availableForProduct' => $allowed && $this->productId ? array_sum(array_column($this->variantsOf($this->productId), 'available')) : null,
+            ...$this->locationViewData($allowed),
             'summaries' => $summaries,
             'barcodes' => Box::query()->whereIn('id', $shownIds)->pluck('barcode', 'id'),
             'totals' => ['boxes' => $totalBoxes, 'weight' => $totalWeight, 'cost' => $totalCost],

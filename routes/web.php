@@ -9,6 +9,7 @@ use App\Livewire\Admin\Adjustments;
 use App\Livewire\Admin\AuditLogs;
 use App\Livewire\Admin\Branches;
 use App\Livewire\Admin\Categories;
+use App\Livewire\Admin\ChamberPlan;
 use App\Livewire\Admin\Chambers;
 use App\Livewire\Admin\Incidents;
 use App\Livewire\Admin\Products;
@@ -117,6 +118,7 @@ Route::middleware(['auth', 'active', 'verified'])->group(function () {
         // Super administrators only.
         Route::middleware('super-admin')->group(function () {
             Route::prefix('administracion')->group(function () {
+                Route::livewire('camaras/{chamber}/plano', ChamberPlan::class)->name('admin.chambers.plan');
                 Route::livewire('usuarios', Users::class)->name('admin.users');
                 Route::livewire('ajustes', Adjustments::class)->name('admin.adjustments');
                 Route::livewire('auditoria', AuditLogs::class)->name('admin.audit');
