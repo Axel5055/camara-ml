@@ -35,12 +35,15 @@
             @endif
 
             @if ($drafting)
-                <form wire:submit="save" class="flex flex-col gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 sm:flex-row sm:items-end dark:border-emerald-500/40 dark:bg-emerald-500/10" data-test="plan-quick-save">
-                    <div class="flex-1">
-                        <flux:input wire:model="name" label="Nombre de la sección nueva" class="uppercase" required />
+                <form wire:submit="save" class="space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-500/40 dark:bg-emerald-500/10" data-test="plan-quick-save">
+                    <label for="quick-section-name" class="block text-sm font-medium text-zinc-800 dark:text-white">Nombre de la sección nueva</label>
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div class="min-w-0 flex-1">
+                            <flux:input wire:model="name" id="quick-section-name" class="uppercase" required />
+                        </div>
+                        <flux:button type="submit" variant="primary" icon="check">Guardar</flux:button>
+                        <flux:button type="button" variant="ghost" wire:click="newSection">Descartar</flux:button>
                     </div>
-                    <flux:button type="submit" variant="primary" icon="check">Guardar</flux:button>
-                    <flux:button type="button" variant="ghost" wire:click="newSection">Descartar</flux:button>
                 </form>
                 <flux:error name="name" />
             @endif
