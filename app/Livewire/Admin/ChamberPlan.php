@@ -40,6 +40,9 @@ class ChamberPlan extends Component
 
     public int $rowSpan = 1;
 
+    /** A rectangle was drawn on the plan and waits to be saved as a new section. */
+    public bool $drafting = false;
+
     public function mount(Chamber $chamber): void
     {
         $this->chamber = $chamber->refresh();
@@ -73,9 +76,101 @@ class ChamberPlan extends Component
         Flux::toast(text: 'Tamaño del plano guardado.', variant: 'success');
     }
 
+    /**
+     * One column or row more or less, from the buttons above the plan.
+     */
+    public function stepPlan(string $axis, int $delta): void
+    {
+        $this->resetErrorBag();
+        $this->planColumns = $this->chamber->plan_columns;
+        $this->planRows = $this->chamber->plan_rows;
+
+        $property = $axis === 'rows' ? 'planRows' : 'planColumns';
+        $this->{$property} = max(1, min(30, $this->{$property} + ($delta <=> 0)));
+
+        $this->savePlanSize();
+    }
+
+    /**
+     * A rectangle drawn on empty cells: it fills the form with its place and a suggested name, ready to save.
+     */
+    public function drawSection(int $column, int $row, int $columnSpan, int $rowSpan): void
+    {
+        $this->newSection();
+
+        if (($error = $this->placementError($column, $row, $columnSpan, $rowSpan, null)) !== null) {
+            $this->addError('operation', $error);
+
+            return;
+        }
+
+        [$this->gridColumn, $this->gridRow, $this->columnSpan, $this->rowSpan] = [$column, $row, $columnSpan, $rowSpan];
+        $this->name = $this->suggestedName();
+        $this->drafting = true;
+    }
+
+    /**
+     * A section dragged or stretched on the plan; it is saved right away.
+     */
+    public function placeSection(int $id, int $column, int $row, int $columnSpan, int $rowSpan): void
+    {
+        $this->resetErrorBag();
+        $section = $this->chamber->sections()->findOrFail($id);
+
+        if (($error = $this->placementError($column, $row, $columnSpan, $rowSpan, $section->id)) !== null) {
+            $this->addError('operation', $error);
+
+            return;
+        }
+
+        $section->update(['grid_column' => $column, 'grid_row' => $row, 'column_span' => $columnSpan, 'row_span' => $rowSpan]);
+
+        if ($section->wasChanged()) {
+            AuditLog::record(Auth::user(), 'chamber_section.updated', $section, null, $section->getChanges());
+        }
+
+        if ($this->editingId === $section->id) {
+            $this->edit($section->id);
+        }
+    }
+
+    /**
+     * Why a rectangle cannot hold a section, or null when it is free.
+     */
+    private function placementError(int $column, int $row, int $columnSpan, int $rowSpan, ?int $ignoreId): ?string
+    {
+        if (min($column, $row, $columnSpan, $rowSpan) < 1
+            || $column + $columnSpan - 1 > $this->chamber->plan_columns
+            || $row + $rowSpan - 1 > $this->chamber->plan_rows) {
+            return 'La sección se sale del plano.';
+        }
+
+        $clash = $this->chamber->sections()->get()
+            ->first(fn (ChamberSection $other): bool => $other->id !== $ignoreId && $other->overlaps($column, $row, $columnSpan, $rowSpan));
+
+        return $clash === null ? null : "Se encima con la sección {$clash->name}.";
+    }
+
+    /**
+     * Follows the numbering of the last section created (R4 → R5), or starts at A1.
+     */
+    private function suggestedName(): string
+    {
+        $names = $this->chamber->sections()->orderBy('id')->pluck('name');
+        preg_match('/^(.*?)(\d+)$/u', (string) $names->last(), $parts);
+        $prefix = $parts[1] ?? 'A';
+        $number = 1;
+
+        while ($names->contains($prefix.$number)) {
+            $number++;
+        }
+
+        return $prefix.$number;
+    }
+
     public function newSection(): void
     {
-        $this->reset('editingId', 'name');
+        $this->reset('editingId', 'name', 'drafting');
         $this->gridColumn = 1;
         $this->gridRow = 1;
         $this->columnSpan = 1;
@@ -88,6 +183,7 @@ class ChamberPlan extends Component
         $section = $this->chamber->sections()->findOrFail($id);
 
         $this->editingId = $section->id;
+        $this->drafting = false;
         $this->name = $section->name;
         $this->gridColumn = $section->grid_column;
         $this->gridRow = $section->grid_row;
@@ -108,18 +204,8 @@ class ChamberPlan extends Component
             'rowSpan' => ['required', 'integer', 'min:1', 'max:'.$this->chamber->plan_rows],
         ], [], ['name' => 'el nombre', 'gridColumn' => 'la columna', 'gridRow' => 'la fila', 'columnSpan' => 'el ancho', 'rowSpan' => 'el alto']);
 
-        if ($this->gridColumn + $this->columnSpan - 1 > $this->chamber->plan_columns || $this->gridRow + $this->rowSpan - 1 > $this->chamber->plan_rows) {
-            $this->addError('columnSpan', 'La sección se sale del plano.');
-
-            return;
-        }
-
-        $clash = $this->chamber->sections()->get()
-            ->first(fn (ChamberSection $other): bool => $other->id !== $this->editingId
-                && $other->overlaps($this->gridColumn, $this->gridRow, $this->columnSpan, $this->rowSpan));
-
-        if ($clash !== null) {
-            $this->addError('columnSpan', "Se encima con la sección {$clash->name}.");
+        if (($error = $this->placementError($this->gridColumn, $this->gridRow, $this->columnSpan, $this->rowSpan, $this->editingId)) !== null) {
+            $this->addError('columnSpan', $error);
 
             return;
         }

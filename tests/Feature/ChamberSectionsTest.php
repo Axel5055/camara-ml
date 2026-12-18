@@ -66,6 +66,29 @@ it('creates sections on the plan and rejects overlaps and sections outside the g
     expect(ChamberSection::query()->count())->toBe(1);
 });
 
+it('draws, moves and stretches sections on the plan, never over another one', function () {
+    $w = sectionWorld();
+    $first = ChamberSection::factory()->for($w['chamber'])->create(['name' => 'R1']);
+
+    $editor = Livewire::actingAs($w['super'])->test(ChamberPlan::class, ['chamber' => $w['chamber']])
+        ->call('drawSection', 3, 1, 2, 2)->assertSet('name', 'R2')->assertSet('drafting', true)
+        ->call('save')->assertHasNoErrors()->assertSet('drafting', false);
+
+    $second = ChamberSection::query()->where('name', 'R2')->sole();
+
+    $editor->call('placeSection', $second->id, 5, 2, 3, 1)->assertHasNoErrors();
+    expect($second->fresh())->grid_column->toBe(5)->grid_row->toBe(2)->column_span->toBe(3)->row_span->toBe(1);
+
+    $editor->call('placeSection', $second->id, $first->grid_column, $first->grid_row, 1, 1)->assertHasErrors('operation')
+        ->call('placeSection', $second->id, 10, 1, 2, 1)->assertHasErrors('operation')
+        ->call('drawSection', $first->grid_column, $first->grid_row, 1, 1)->assertHasErrors('operation')->assertSet('drafting', false);
+
+    expect($second->fresh()->grid_column)->toBe(5);
+
+    $editor->call('stepPlan', 'rows', 1)->assertHasNoErrors();
+    expect($w['chamber']->fresh()->plan_rows)->toBe(11);
+});
+
 it('does not delete a section that already holds boxes', function () {
     $w = sectionWorld();
     $section = ChamberSection::factory()->for($w['chamber'])->create();

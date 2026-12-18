@@ -1,3 +1,5 @@
+import './plan-editor';
+
 /**
  * Arrastrar para desplazar tablas: en cualquier contenedor con scroll horizontal
  * (`.overflow-x-auto`) se puede mantener presionado el clic y mover el mouse
